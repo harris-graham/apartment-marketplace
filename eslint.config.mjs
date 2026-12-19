@@ -53,7 +53,10 @@ const boundariesConfig = {
               { to: { element: { type: "module" }, file: { categories: "service" } } },
             ],
           },
-          { from: { element: { type: "module" }, file: { categories: "actions" } }, allow: { to: own("service") } },
+          {
+            from: { element: { type: "module" }, file: { categories: "actions" } },
+            allow: { to: own("service") },
+          },
           {
             from: { element: { type: "module" }, file: { categories: "components" } },
             allow: { to: own(["actions", "components"]) },
@@ -64,7 +67,10 @@ const boundariesConfig = {
             allow: [
               { to: { element: { type: "app" } } },
               {
-                to: { element: { type: "module" }, file: { categories: ["service", "actions", "components"] } },
+                to: {
+                  element: { type: "module" },
+                  file: { categories: ["service", "actions", "components"] },
+                },
               },
             ],
           },
