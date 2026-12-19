@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 
-import { db } from "@/shared/db/client";
+import { db, type Transaction } from "@/shared/db/client";
 import { site } from "@/modules/site/schema";
 
 import { apartment, apartmentImage, type ApartmentInput } from "./schema";
@@ -47,6 +47,20 @@ export const apartmentRepository = {
       .where(and(eq(apartment.id, id), eq(apartment.status, "AVAILABLE")))
       .returning();
     return row;
+  },
+
+  /**
+   * Atomically flips AVAILABLE -> SOLD and returns the price, or undefined if the apartment
+   * is missing or already sold. The conditional UPDATE locks the row, so two concurrent
+   * sales cannot both succeed.
+   */
+  async markSold(tx: Transaction, id: number) {
+    const [row] = await tx
+      .update(apartment)
+      .set({ status: "SOLD", updatedAt: new Date() })
+      .where(and(eq(apartment.id, id), eq(apartment.status, "AVAILABLE")))
+      .returning({ priceMga: apartment.priceMga });
+    return row?.priceMga;
   },
 
   async imageKeys(apartmentId: number) {

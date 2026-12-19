@@ -1,10 +1,10 @@
 import { integer, pgEnum, pgTable, text } from "drizzle-orm/pg-core";
-// text is used for the officer FK column below
 import { z } from "zod";
-import { id, timestamps } from "@/shared/db/columns";
+
 import { apartment } from "@/modules/apartment/schema";
 import { customer } from "@/modules/customer/schema";
 import { officer } from "@/modules/officer/schema";
+import { id, timestamps } from "@/shared/db/columns";
 
 export const saleTypeEnum = pgEnum("sale_type", ["CASH", "CREDIT"]);
 
@@ -26,10 +26,19 @@ export const sale = pgTable("sale", {
   ...timestamps,
 });
 
+export const SALE_TYPE_LABELS: Record<(typeof saleTypeEnum.enumValues)[number], string> = {
+  CASH: "Comptant",
+  CREDIT: "Crédit",
+};
+
 /** The officer and the total are NOT inputs: the server derives them. */
 export const saleInput = z.object({
-  apartmentId: z.coerce.number().int().positive(),
-  customerId: z.coerce.number().int().positive(),
-  type: z.enum(saleTypeEnum.enumValues),
+  apartmentId: z.number("Appartement requis").int().positive(),
+  customerId: z.number("Client requis").int().positive(),
+  type: z.enum(saleTypeEnum.enumValues, "Type requis"),
 });
 export type SaleInput = z.infer<typeof saleInput>;
+
+/** What the sell dialog collects: the apartment comes from the row. */
+export const saleFormInput = saleInput.omit({ apartmentId: true });
+export type SaleFormInput = z.infer<typeof saleFormInput>;

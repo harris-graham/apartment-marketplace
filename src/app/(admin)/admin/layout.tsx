@@ -12,6 +12,7 @@ const NAV = [
   { href: "/admin/sites", label: "Sites", adminOnly: false },
   { href: "/admin/apartments", label: "Appartements", adminOnly: false },
   { href: "/admin/customers", label: "Clients", adminOnly: false },
+  { href: "/admin/sales", label: "Ventes", adminOnly: true },
   { href: "/admin/officers", label: "Agents", adminOnly: true },
 ] as const;
 
@@ -21,7 +22,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
 
   return (
     <div className="min-h-screen bg-zinc-50">
-      <header className="border-b border-zinc-200 bg-white">
+      <header className="border-b border-zinc-200 bg-white print:hidden">
         <div className="mx-auto flex max-w-5xl items-center gap-6 px-6 py-3">
           <Link href="/admin" className="font-semibold">
             APART SHOP

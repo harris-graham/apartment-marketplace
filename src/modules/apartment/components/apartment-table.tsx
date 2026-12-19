@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 
 import { formatMga } from "@/shared/utils/money";
 import { EntityFormDialog, type Field } from "@/shared/ui/entity-form-dialog";
@@ -32,10 +33,13 @@ export function ApartmentTable({
   apartments,
   sites,
   canDelete,
+  rowActions = {},
 }: {
   apartments: Row[];
   sites: Option[];
   canDelete: boolean;
+  /** Extra per-apartment controls supplied by the page (e.g. the sell dialog). */
+  rowActions?: Record<number, ReactNode>;
 }) {
   const router = useRouter();
   const fields: Field<ApartmentInput>[] = [
@@ -64,6 +68,7 @@ export function ApartmentTable({
           const sold = row.status === "SOLD";
           return (
             <div className="flex items-center justify-end gap-3">
+              {rowActions[row.id]}
               <ImageManager apartmentId={row.id} images={row.images} readOnly={sold} />
               {sold ? null : (
                 <EntityFormDialog<ApartmentInput>

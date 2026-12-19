@@ -9,6 +9,7 @@ vi.mock("./repository", () => ({
     findStatus: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    markSold: vi.fn(),
     imageKeys: vi.fn(),
     remove: vi.fn(),
     countImages: vi.fn(),
@@ -106,6 +107,14 @@ describe("apartmentService", () => {
     vi.mocked(deleteObject).mockResolvedValue(undefined);
     await expect(apartmentService.addImage(1, file)).rejects.toBeInstanceOf(ConflictError);
     expect(deleteObject).toHaveBeenCalledWith("apartments/1/x.png");
+  });
+
+  it("marks an apartment sold and returns its price, or refuses when unavailable", async () => {
+    const tx = {} as never;
+    vi.mocked(repo.markSold).mockResolvedValueOnce(90_000_000);
+    await expect(apartmentService.markSold(tx, 1)).resolves.toBe(90_000_000);
+    vi.mocked(repo.markSold).mockResolvedValueOnce(undefined as never);
+    await expect(apartmentService.markSold(tx, 1)).rejects.toBeInstanceOf(ConflictError);
   });
 
   it("removes an image row and its object, or reports it missing", async () => {

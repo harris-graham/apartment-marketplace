@@ -31,6 +31,8 @@ type Props<V extends FieldValues> = {
   fields: Field<V>[];
   defaultValues: DefaultValues<V>;
   submit: (values: V) => Promise<ActionResult<unknown>>;
+  /** Runs after a successful submit instead of the default page refresh. */
+  onSuccess?: (data: unknown) => void;
 };
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -49,6 +51,7 @@ export function EntityFormDialog<V extends FieldValues>({
   fields,
   defaultValues,
   submit,
+  onSuccess,
 }: Props<V>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const router = useRouter();
@@ -67,7 +70,8 @@ export function EntityFormDialog<V extends FieldValues>({
         if (result.ok) {
           dialog.current?.close();
           form.reset(values);
-          router.refresh();
+          if (onSuccess) onSuccess(result.data);
+          else router.refresh();
         } else {
           setServerError(result.message ?? ERROR_MESSAGES[result.error] ?? "Erreur.");
         }

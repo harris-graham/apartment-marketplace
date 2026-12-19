@@ -1,4 +1,5 @@
 import { ConflictError } from "@/shared/actions/safe-action";
+import type { Transaction } from "@/shared/db/client";
 import { PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION, pgErrorCode } from "@/shared/db/errors";
 import { deleteObject, publicUrl, putImage } from "@/shared/storage/s3";
 
@@ -71,6 +72,13 @@ export const apartmentService = {
     } catch (error) {
       translate(error);
     }
+  },
+
+  /** Called by the sale module inside its transaction. Returns the price to bill. */
+  async markSold(tx: Transaction, id: number): Promise<number> {
+    const price = await apartmentRepository.markSold(tx, id);
+    if (price === undefined) throw new ConflictError("Appartement introuvable ou déjà vendu.");
+    return price;
   },
 
   async addImage(apartmentId: number, file: File) {
