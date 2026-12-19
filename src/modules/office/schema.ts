@@ -14,8 +14,8 @@ export const office = pgTable("office", {
 });
 
 export const officeInput = z.object({
-  name: z.string().trim().min(1).max(60),
-  address: z.string().trim().min(1).max(100),
-  provinceId: z.coerce.number().int().positive(),
+  name: z.string().trim().min(1, "Requis").max(60),
+  address: z.string().trim().min(1, "Requis").max(100),
+  provinceId: z.number("Choisissez une province").int().positive("Choisissez une province"),
 });
 export type OfficeInput = z.infer<typeof officeInput>;

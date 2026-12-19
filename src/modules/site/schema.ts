@@ -15,8 +15,8 @@ export const site = pgTable("site", {
 });
 
 export const siteInput = z.object({
-  location: z.string().trim().min(1).max(100),
-  areaM2: z.coerce.number().int().positive(),
-  officeId: z.coerce.number().int().positive(),
+  location: z.string().trim().min(1, "Requis").max(100),
+  areaM2: z.number("Nombre requis").int().positive("Doit être positif"),
+  officeId: z.number("Choisissez un bureau").int().positive("Choisissez un bureau"),
 });
 export type SiteInput = z.infer<typeof siteInput>;

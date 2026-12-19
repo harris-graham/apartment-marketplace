@@ -17,8 +17,12 @@ import type { ActionResult } from "@/shared/actions/safe-action";
 export type Field<V extends FieldValues> = {
   name: Path<V>;
   label: string;
-  type?: "text" | "number" | "tel" | "email";
+  type?: "text" | "number" | "tel" | "email" | "select";
+  /** Required when type is "select"; values are submitted as numbers. */
+  options?: { value: number; label: string }[];
 };
+
+const CONTROL_CLASS = "w-full rounded-md border border-zinc-300 px-3 py-2";
 
 type Props<V extends FieldValues> = {
   title: string;
@@ -86,11 +90,25 @@ export function EntityFormDialog<V extends FieldValues>({
           {fields.map((field) => (
             <label key={field.name} className="block text-sm">
               <span className="mb-1 block font-medium">{field.label}</span>
-              <input
-                type={field.type ?? "text"}
-                {...form.register(field.name, { valueAsNumber: field.type === "number" })}
-                className="w-full rounded-md border border-zinc-300 px-3 py-2"
-              />
+              {field.type === "select" ? (
+                <select
+                  {...form.register(field.name, { valueAsNumber: true })}
+                  className={CONTROL_CLASS}
+                >
+                  <option value="">—</option>
+                  {field.options?.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type={field.type ?? "text"}
+                  {...form.register(field.name, { valueAsNumber: field.type === "number" })}
+                  className={CONTROL_CLASS}
+                />
+              )}
               <span className="mt-1 block text-xs text-red-600">
                 {form.formState.errors[field.name]?.message as string | undefined}
               </span>
