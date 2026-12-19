@@ -16,6 +16,11 @@ export type Env = z.infer<typeof schema>;
 
 let cached: Env | undefined;
 
+/** Public origin used for absolute URLs (metadata, sitemap). Read alone so builds need no secrets. */
+export function siteUrl(): string {
+  return z.string().url().default("http://localhost:3000").parse(process.env.SITE_URL || undefined);
+}
+
 /** Validated environment, parsed lazily so `next build` doesn't need secrets. */
 export function env(): Env {
   cached ??= schema.parse(process.env);

@@ -4,7 +4,12 @@ import { PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION, pgErrorCode } from "@/sh
 import { deleteObject, publicUrl, putImage } from "@/shared/storage/s3";
 
 import { apartmentRepository } from "./repository";
-import { MAX_IMAGES_PER_APARTMENT, type ApartmentInput } from "./schema";
+import {
+  MAX_IMAGES_PER_APARTMENT,
+  PUBLIC_PAGE_SIZE,
+  type ApartmentFilter,
+  type ApartmentInput,
+} from "./schema";
 
 function translate(error: unknown): never {
   const code = pgErrorCode(error);
@@ -41,6 +46,33 @@ export const apartmentService = {
         .map((image) => ({ id: image.id, url: publicUrl(image.key) })),
     }));
   },
+
+  /** Public catalogue page. A page past the end is clamped to the last one. */
+  async browse(filter: ApartmentFilter) {
+    let page = filter.page;
+    let result = await apartmentRepository.browse(filter, PUBLIC_PAGE_SIZE, (page - 1) * PUBLIC_PAGE_SIZE);
+    const pageCount = Math.max(1, Math.ceil(result.total / PUBLIC_PAGE_SIZE));
+    if (page > pageCount) {
+      page = pageCount;
+      result = await apartmentRepository.browse(filter, PUBLIC_PAGE_SIZE, (page - 1) * PUBLIC_PAGE_SIZE);
+    }
+    const images = await apartmentRepository.listImages(result.rows.map((row) => row.id));
+    const items = result.rows.map((row) => {
+      const cover = images.find((image) => image.apartmentId === row.id);
+      return { ...row, coverUrl: cover ? publicUrl(cover.key) : null };
+    });
+    return { items, total: result.total, page, pageCount };
+  },
+
+  /** Public detail: null unless the apartment exists and is still available. */
+  async detail(id: number) {
+    const row = await apartmentRepository.findAvailable(id);
+    if (!row) return null;
+    const images = await apartmentRepository.listImages([id]);
+    return { ...row, imageUrls: images.map((image) => publicUrl(image.key)) };
+  },
+
+  sitemapEntries: () => apartmentRepository.sitemapEntries(),
 
   async create(input: ApartmentInput) {
     try {

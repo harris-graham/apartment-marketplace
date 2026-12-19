@@ -57,3 +57,25 @@ export const apartmentFilter = z.object({
   page: z.coerce.number().int().positive().default(1),
 });
 export type ApartmentFilter = z.infer<typeof apartmentFilter>;
+
+export const PUBLIC_PAGE_SIZE = 12;
+
+type RawSearchParams = Record<string, string | string[] | undefined>;
+
+/**
+ * Lenient parsing for public URLs: a bad or repeated parameter is dropped instead of
+ * producing an error page, and an inverted price range is ignored.
+ */
+export function parseApartmentFilter(raw: RawSearchParams): ApartmentFilter {
+  const parsed: Record<string, unknown> = {};
+  for (const key of Object.keys(apartmentFilter.shape) as (keyof ApartmentFilter)[]) {
+    const value = Array.isArray(raw[key]) ? raw[key][0] : raw[key];
+    const result = apartmentFilter.shape[key].safeParse(value);
+    if (result.success) parsed[key] = result.data;
+  }
+  const filter = apartmentFilter.parse(parsed);
+  if (filter.minPrice !== undefined && filter.maxPrice !== undefined && filter.minPrice > filter.maxPrice) {
+    return { ...filter, minPrice: undefined, maxPrice: undefined };
+  }
+  return filter;
+}

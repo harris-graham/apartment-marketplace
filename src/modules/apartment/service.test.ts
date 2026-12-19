@@ -15,6 +15,9 @@ vi.mock("./repository", () => ({
     countImages: vi.fn(),
     addImage: vi.fn(),
     removeImage: vi.fn(),
+    browse: vi.fn(),
+    findAvailable: vi.fn(),
+    sitemapEntries: vi.fn(),
   },
 }));
 vi.mock("@/shared/storage/s3", () => ({
@@ -123,5 +126,47 @@ describe("apartmentService", () => {
     await apartmentService.removeImage(3);
     expect(deleteObject).toHaveBeenCalledWith("k.png");
     await expect(apartmentService.removeImage(4)).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  describe("public catalogue", () => {
+    const filter = { page: 1 };
+
+    it("computes the page count and picks the first image as cover", async () => {
+      vi.mocked(repo.browse).mockResolvedValue({ rows: [{ id: 1 }, { id: 2 }], total: 25 } as never);
+      vi.mocked(repo.listImages).mockResolvedValue([
+        { id: 1, apartmentId: 2, key: "b.png" },
+        { id: 2, apartmentId: 2, key: "c.png" },
+      ] as never);
+      const result = await apartmentService.browse(filter);
+      expect(repo.browse).toHaveBeenCalledWith(filter, 12, 0);
+      expect(result).toMatchObject({ total: 25, page: 1, pageCount: 3 });
+      expect(result.items[0]?.coverUrl).toBeNull();
+      expect(result.items[1]?.coverUrl).toBe("http://cdn/b.png");
+    });
+
+    it("clamps a page past the end to the last page", async () => {
+      vi.mocked(repo.browse)
+        .mockResolvedValueOnce({ rows: [], total: 25 } as never)
+        .mockResolvedValueOnce({ rows: [{ id: 1 }], total: 25 } as never);
+      vi.mocked(repo.listImages).mockResolvedValue([]);
+      const result = await apartmentService.browse({ page: 99 });
+      expect(repo.browse).toHaveBeenLastCalledWith({ page: 99 }, 12, 24);
+      expect(result.page).toBe(3);
+      expect(result.items).toHaveLength(1);
+    });
+
+    it("handles an empty catalogue", async () => {
+      vi.mocked(repo.browse).mockResolvedValue({ rows: [], total: 0 } as never);
+      vi.mocked(repo.listImages).mockResolvedValue([]);
+      await expect(apartmentService.browse({ page: 4 })).resolves.toMatchObject({ page: 1, pageCount: 1, items: [] });
+    });
+
+    it("returns details with all image URLs, or null when unavailable", async () => {
+      vi.mocked(repo.findAvailable).mockResolvedValueOnce({ id: 1 } as never);
+      vi.mocked(repo.listImages).mockResolvedValue([{ id: 1, apartmentId: 1, key: "a.png" }] as never);
+      await expect(apartmentService.detail(1)).resolves.toMatchObject({ id: 1, imageUrls: ["http://cdn/a.png"] });
+      vi.mocked(repo.findAvailable).mockResolvedValueOnce(undefined as never);
+      await expect(apartmentService.detail(2)).resolves.toBeNull();
+    });
   });
 });

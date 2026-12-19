@@ -1,11 +1,77 @@
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lte } from "drizzle-orm";
 
 import { db, type Transaction } from "@/shared/db/client";
+import { office } from "@/modules/office/schema";
+import { province } from "@/modules/province/schema";
 import { site } from "@/modules/site/schema";
 
-import { apartment, apartmentImage, type ApartmentInput } from "./schema";
+import { apartment, apartmentImage, type ApartmentFilter, type ApartmentInput } from "./schema";
+
+function publicWhere(filter: ApartmentFilter) {
+  return and(
+    eq(apartment.status, "AVAILABLE"),
+    filter.provinceId ? eq(office.provinceId, filter.provinceId) : undefined,
+    filter.siteId ? eq(apartment.siteId, filter.siteId) : undefined,
+    filter.minPrice !== undefined ? gte(apartment.priceMga, filter.minPrice) : undefined,
+    filter.maxPrice !== undefined ? lte(apartment.priceMga, filter.maxPrice) : undefined,
+  );
+}
 
 export const apartmentRepository = {
+  /** Public catalogue: AVAILABLE apartments only. */
+  async browse(filter: ApartmentFilter, limit: number, offset: number) {
+    const where = publicWhere(filter);
+    const base = db
+      .select({
+        id: apartment.id,
+        address: apartment.address,
+        priceMga: apartment.priceMga,
+        siteLocation: site.location,
+        areaM2: site.areaM2,
+        provinceName: province.name,
+      })
+      .from(apartment)
+      .innerJoin(site, eq(apartment.siteId, site.id))
+      .innerJoin(office, eq(site.officeId, office.id))
+      .innerJoin(province, eq(office.provinceId, province.id))
+      .where(where);
+    const [rows, [totalRow]] = await Promise.all([
+      base.orderBy(desc(apartment.id)).limit(limit).offset(offset),
+      db
+        .select({ total: count() })
+        .from(apartment)
+        .innerJoin(site, eq(apartment.siteId, site.id))
+        .innerJoin(office, eq(site.officeId, office.id))
+        .where(where),
+    ]);
+    return { rows, total: totalRow?.total ?? 0 };
+  },
+
+  async findAvailable(id: number) {
+    const [row] = await db
+      .select({
+        id: apartment.id,
+        address: apartment.address,
+        priceMga: apartment.priceMga,
+        siteLocation: site.location,
+        areaM2: site.areaM2,
+        provinceName: province.name,
+      })
+      .from(apartment)
+      .innerJoin(site, eq(apartment.siteId, site.id))
+      .innerJoin(office, eq(site.officeId, office.id))
+      .innerJoin(province, eq(office.provinceId, province.id))
+      .where(and(eq(apartment.id, id), eq(apartment.status, "AVAILABLE")));
+    return row;
+  },
+
+  sitemapEntries: () =>
+    db
+      .select({ id: apartment.id, updatedAt: apartment.updatedAt })
+      .from(apartment)
+      .where(eq(apartment.status, "AVAILABLE"))
+      .orderBy(desc(apartment.id)),
+
   list: () =>
     db
       .select({
