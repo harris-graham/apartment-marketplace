@@ -1,4 +1,11 @@
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  CreateBucketCommand,
+  DeleteObjectCommand,
+  HeadBucketCommand,
+  PutBucketPolicyCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 
 import { env } from "@/shared/env";
 
@@ -38,6 +45,23 @@ export async function putImage(prefix: string, file: File): Promise<string> {
 
 export async function deleteObject(key: string): Promise<void> {
   await s3().send(new DeleteObjectCommand({ Bucket: env().S3_BUCKET, Key: key }));
+}
+
+/** Idempotent: creates the bucket if missing and makes objects publicly readable (GET only). */
+export async function ensureBucket(): Promise<void> {
+  const Bucket = env().S3_BUCKET;
+  try {
+    await s3().send(new HeadBucketCommand({ Bucket }));
+  } catch {
+    await s3().send(new CreateBucketCommand({ Bucket }));
+  }
+  const policy = {
+    Version: "2012-10-17",
+    Statement: [
+      { Effect: "Allow", Principal: "*", Action: ["s3:GetObject"], Resource: [`arn:aws:s3:::${Bucket}/*`] },
+    ],
+  };
+  await s3().send(new PutBucketPolicyCommand({ Bucket, Policy: JSON.stringify(policy) }));
 }
 
 export function publicUrl(key: string): string {

@@ -5,6 +5,10 @@ import { site } from "@/modules/site/schema";
 
 export const apartmentStatusEnum = pgEnum("apartment_status", ["AVAILABLE", "SOLD"]);
 
+export const STATUS_LABELS = { AVAILABLE: "Disponible", SOLD: "Vendu" } as const;
+
+export const MAX_IMAGES_PER_APARTMENT = 10;
+
 export const apartment = pgTable(
   "apartment",
   {
@@ -32,12 +36,18 @@ export const apartmentImage = pgTable("apartment_image", {
   ...timestamps,
 });
 
+/** The status is NOT an input: only the sale module marks an apartment SOLD. */
 export const apartmentInput = z.object({
-  address: z.string().trim().min(1).max(100),
-  priceMga: z.coerce.number().int().positive(),
-  siteId: z.coerce.number().int().positive(),
+  address: z.string().trim().min(1, "Adresse requise").max(100),
+  priceMga: z.number("Prix requis").int("Entier requis").positive("Prix positif requis"),
+  siteId: z.number("Site requis").int().positive("Site requis"),
 });
 export type ApartmentInput = z.infer<typeof apartmentInput>;
+
+export const imageUploadInput = z.object({
+  apartmentId: z.number().int().positive(),
+  file: z.instanceof(File, { message: "Fichier requis" }),
+});
 
 export const apartmentFilter = z.object({
   provinceId: z.coerce.number().int().positive().optional(),

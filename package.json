@@ -14,7 +14,8 @@
     "e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed": "tsx src/shared/db/seed.ts"
+    "db:seed": "tsx src/shared/db/seed.ts",
+    "storage:init": "tsx src/shared/storage/init.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1193.0",

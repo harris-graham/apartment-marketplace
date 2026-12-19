@@ -1,0 +1,104 @@
+import { ConflictError } from "@/shared/actions/safe-action";
+import { PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION, pgErrorCode } from "@/shared/db/errors";
+import { deleteObject, publicUrl, putImage } from "@/shared/storage/s3";
+
+import { apartmentRepository } from "./repository";
+import { MAX_IMAGES_PER_APARTMENT, type ApartmentInput } from "./schema";
+
+function translate(error: unknown): never {
+  const code = pgErrorCode(error);
+  if (code === PG_UNIQUE_VIOLATION) throw new ConflictError("Cet appartement existe déjà.");
+  if (code === PG_FOREIGN_KEY_VIOLATION) {
+    throw new ConflictError("Opération impossible : site inconnu ou ventes rattachées.");
+  }
+  throw error;
+}
+
+/** Throws unless the apartment exists and is still for sale. */
+async function requireAvailable(id: number): Promise<void> {
+  const status = await apartmentRepository.findStatus(id);
+  if (!status) throw new ConflictError("Appartement introuvable.");
+  if (status === "SOLD") throw new ConflictError("Appartement vendu : modification impossible.");
+}
+
+/** Object cleanup must never fail the user's request: the DB is the source of truth. */
+async function discardObjects(keys: string[]): Promise<void> {
+  const results = await Promise.allSettled(keys.map((key) => deleteObject(key)));
+  for (const result of results) {
+    if (result.status === "rejected") console.error("Failed to delete image object", result.reason);
+  }
+}
+
+export const apartmentService = {
+  async list() {
+    const rows = await apartmentRepository.list();
+    const images = await apartmentRepository.listImages(rows.map((row) => row.id));
+    return rows.map((row) => ({
+      ...row,
+      images: images
+        .filter((image) => image.apartmentId === row.id)
+        .map((image) => ({ id: image.id, url: publicUrl(image.key) })),
+    }));
+  },
+
+  async create(input: ApartmentInput) {
+    try {
+      return await apartmentRepository.create(input);
+    } catch (error) {
+      return translate(error);
+    }
+  },
+
+  async update(id: number, input: ApartmentInput) {
+    try {
+      await requireAvailable(id);
+      const row = await apartmentRepository.update(id, input);
+      if (!row) throw new ConflictError("Appartement vendu : modification impossible.");
+      return row;
+    } catch (error) {
+      return translate(error);
+    }
+  },
+
+  async remove(id: number) {
+    try {
+      await requireAvailable(id);
+      const keys = await apartmentRepository.imageKeys(id);
+      if (!(await apartmentRepository.remove(id))) {
+        throw new ConflictError("Appartement vendu : suppression impossible.");
+      }
+      await discardObjects(keys);
+    } catch (error) {
+      translate(error);
+    }
+  },
+
+  async addImage(apartmentId: number, file: File) {
+    await requireAvailable(apartmentId);
+    const count = await apartmentRepository.countImages(apartmentId);
+    if (count >= MAX_IMAGES_PER_APARTMENT) {
+      throw new ConflictError(`Maximum ${MAX_IMAGES_PER_APARTMENT} photos par appartement.`);
+    }
+    let key: string;
+    try {
+      key = await putImage(`apartments/${apartmentId}`, file);
+    } catch (error) {
+      if (error instanceof Error && /Unsupported|too large/.test(error.message)) {
+        throw new ConflictError("Image invalide : JPEG, PNG ou WebP, 5 Mo maximum.");
+      }
+      throw error;
+    }
+    try {
+      return await apartmentRepository.addImage(apartmentId, key, count);
+    } catch (error) {
+      await discardObjects([key]);
+      return translate(error);
+    }
+  },
+
+  async removeImage(imageId: number) {
+    const key = await apartmentRepository.removeImage(imageId);
+    if (!key) throw new ConflictError("Photo introuvable.");
+    await discardObjects([key]);
+  },
+};

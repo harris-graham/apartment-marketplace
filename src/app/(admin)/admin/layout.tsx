@@ -10,6 +10,7 @@ const NAV = [
   { href: "/admin/provinces", label: "Provinces", adminOnly: false },
   { href: "/admin/offices", label: "Bureaux", adminOnly: false },
   { href: "/admin/sites", label: "Sites", adminOnly: false },
+  { href: "/admin/apartments", label: "Appartements", adminOnly: false },
   { href: "/admin/customers", label: "Clients", adminOnly: false },
   { href: "/admin/officers", label: "Agents", adminOnly: true },
 ] as const;
