@@ -15,7 +15,13 @@ vi.mock("@/shared/auth/guard", () => ({
 import { officerRepository as repo } from "./repository";
 import { officerService } from "./service";
 
-const input = { name: "Rina", email: "rina@example.com", phone: "", address: "", role: "AGENT" as const };
+const input = {
+  name: "Rina",
+  email: "rina@example.com",
+  phone: "",
+  address: "",
+  role: "AGENT" as const,
+};
 const pgError = (code: string) => Object.assign(new Error("pg"), { code });
 
 describe("officerService", () => {
@@ -33,7 +39,9 @@ describe("officerService", () => {
 
   it("maps a duplicate email to a ConflictError", async () => {
     vi.mocked(repo.create).mockRejectedValue(pgError("23505"));
-    await expect(officerService.create({ ...input, password: "secret123" })).rejects.toBeInstanceOf(ConflictError);
+    await expect(officerService.create({ ...input, password: "secret123" })).rejects.toBeInstanceOf(
+      ConflictError,
+    );
   });
 
   it("refuses to demote or delete yourself", async () => {
@@ -55,5 +63,10 @@ describe("officerService", () => {
     await expect(officerService.update("me", "gone", input)).rejects.toBeInstanceOf(ConflictError);
     vi.mocked(repo.remove).mockRejectedValue(pgError("23503"));
     await expect(officerService.remove("me", "other")).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it("lists through the repository", async () => {
+    vi.mocked(repo.list).mockResolvedValue([{ id: 1 }] as never);
+    await expect(officerService.list()).resolves.toEqual([{ id: 1 }]);
   });
 });

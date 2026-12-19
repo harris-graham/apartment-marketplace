@@ -48,7 +48,9 @@ describe("apartmentService", () => {
 
   it("lists apartments with their image URLs", async () => {
     vi.mocked(repo.list).mockResolvedValue([{ id: 1 }, { id: 2 }] as never);
-    vi.mocked(repo.listImages).mockResolvedValue([{ id: 7, apartmentId: 2, key: "k/a.png" }] as never);
+    vi.mocked(repo.listImages).mockResolvedValue([
+      { id: 7, apartmentId: 2, key: "k/a.png" },
+    ] as never);
     const rows = await apartmentService.list();
     expect(rows[0]?.images).toEqual([]);
     expect(rows[1]?.images).toEqual([{ id: 7, url: "http://cdn/k/a.png" }]);
@@ -75,7 +77,9 @@ describe("apartmentService", () => {
   it("deletes the stored images when removing an apartment, even if storage fails", async () => {
     vi.mocked(repo.imageKeys).mockResolvedValue(["a.png", "b.png"]);
     vi.mocked(repo.remove).mockResolvedValue(true);
-    vi.mocked(deleteObject).mockRejectedValueOnce(new Error("s3 down")).mockResolvedValue(undefined);
+    vi.mocked(deleteObject)
+      .mockRejectedValueOnce(new Error("s3 down"))
+      .mockResolvedValue(undefined);
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     await expect(apartmentService.remove(1)).resolves.toBeUndefined();
     expect(deleteObject).toHaveBeenCalledTimes(2);
@@ -121,7 +125,9 @@ describe("apartmentService", () => {
   });
 
   it("removes an image row and its object, or reports it missing", async () => {
-    vi.mocked(repo.removeImage).mockResolvedValueOnce("k.png").mockResolvedValueOnce(undefined as never);
+    vi.mocked(repo.removeImage)
+      .mockResolvedValueOnce("k.png")
+      .mockResolvedValueOnce(undefined as never);
     vi.mocked(deleteObject).mockResolvedValue(undefined);
     await apartmentService.removeImage(3);
     expect(deleteObject).toHaveBeenCalledWith("k.png");
@@ -132,7 +138,10 @@ describe("apartmentService", () => {
     const filter = { page: 1 };
 
     it("computes the page count and picks the first image as cover", async () => {
-      vi.mocked(repo.browse).mockResolvedValue({ rows: [{ id: 1 }, { id: 2 }], total: 25 } as never);
+      vi.mocked(repo.browse).mockResolvedValue({
+        rows: [{ id: 1 }, { id: 2 }],
+        total: 25,
+      } as never);
       vi.mocked(repo.listImages).mockResolvedValue([
         { id: 1, apartmentId: 2, key: "b.png" },
         { id: 2, apartmentId: 2, key: "c.png" },
@@ -158,15 +167,47 @@ describe("apartmentService", () => {
     it("handles an empty catalogue", async () => {
       vi.mocked(repo.browse).mockResolvedValue({ rows: [], total: 0 } as never);
       vi.mocked(repo.listImages).mockResolvedValue([]);
-      await expect(apartmentService.browse({ page: 4 })).resolves.toMatchObject({ page: 1, pageCount: 1, items: [] });
+      await expect(apartmentService.browse({ page: 4 })).resolves.toMatchObject({
+        page: 1,
+        pageCount: 1,
+        items: [],
+      });
     });
 
     it("returns details with all image URLs, or null when unavailable", async () => {
       vi.mocked(repo.findAvailable).mockResolvedValueOnce({ id: 1 } as never);
-      vi.mocked(repo.listImages).mockResolvedValue([{ id: 1, apartmentId: 1, key: "a.png" }] as never);
-      await expect(apartmentService.detail(1)).resolves.toMatchObject({ id: 1, imageUrls: ["http://cdn/a.png"] });
+      vi.mocked(repo.listImages).mockResolvedValue([
+        { id: 1, apartmentId: 1, key: "a.png" },
+      ] as never);
+      await expect(apartmentService.detail(1)).resolves.toMatchObject({
+        id: 1,
+        imageUrls: ["http://cdn/a.png"],
+      });
       vi.mocked(repo.findAvailable).mockResolvedValueOnce(undefined as never);
       await expect(apartmentService.detail(2)).resolves.toBeNull();
     });
+  });
+
+  it("updates an available apartment", async () => {
+    vi.mocked(repo.update).mockResolvedValue({ id: 1 } as never);
+    await expect(apartmentService.update(1, input)).resolves.toEqual({ id: 1 });
+  });
+
+  it("reports a sale racing an update or delete", async () => {
+    vi.mocked(repo.update).mockResolvedValue(undefined as never);
+    vi.mocked(repo.imageKeys).mockResolvedValue([]);
+    vi.mocked(repo.remove).mockResolvedValue(false);
+    await expect(apartmentService.update(1, input)).rejects.toBeInstanceOf(ConflictError);
+    await expect(apartmentService.remove(1)).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it("rethrows unknown errors", async () => {
+    vi.mocked(repo.create).mockRejectedValue(new Error("boom"));
+    await expect(apartmentService.create(input)).rejects.toThrow("boom");
+  });
+
+  it("exposes sitemap entries", async () => {
+    vi.mocked(repo.sitemapEntries).mockResolvedValue([{ id: 1 }] as never);
+    await expect(apartmentService.sitemapEntries()).resolves.toEqual([{ id: 1 }]);
   });
 });

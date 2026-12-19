@@ -35,13 +35,16 @@ describe("saleService", () => {
   it("bills the apartment price and records the session officer", async () => {
     await saleService.sell({ ...input, totalMga: 1, officerId: "forged" } as never, "officer-1");
     expect(apartmentService.markSold).toHaveBeenCalledWith("tx", 4);
-    expect(repo.create).toHaveBeenCalledWith("tx", expect.objectContaining({
-      apartmentId: 4,
-      customerId: 2,
-      type: "CASH",
-      officerId: "officer-1",
-      totalMga: 90_000_000,
-    }));
+    expect(repo.create).toHaveBeenCalledWith(
+      "tx",
+      expect.objectContaining({
+        apartmentId: 4,
+        customerId: 2,
+        type: "CASH",
+        officerId: "officer-1",
+        totalMga: 90_000_000,
+      }),
+    );
   });
 
   it("inserts nothing when the apartment is not available", async () => {
@@ -67,8 +70,15 @@ describe("saleService", () => {
   });
 
   it("returns an invoice, or reports the sale missing", async () => {
-    vi.mocked(repo.findById).mockResolvedValueOnce({ id: 9 } as never).mockResolvedValueOnce(undefined as never);
+    vi.mocked(repo.findById)
+      .mockResolvedValueOnce({ id: 9 } as never)
+      .mockResolvedValueOnce(undefined as never);
     await expect(saleService.invoice(9)).resolves.toEqual({ id: 9 });
     await expect(saleService.invoice(10)).rejects.toThrow("Vente introuvable.");
+  });
+
+  it("lists through the repository", async () => {
+    vi.mocked(repo.list).mockResolvedValue([{ id: 1 }] as never);
+    await expect(saleService.list()).resolves.toEqual([{ id: 1 }]);
   });
 });

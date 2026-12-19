@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+.github
+legacy
+coverage
+playwright-report
+test-results
+playwright
+e2e
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+Dockerfile
+docker-compose.yml

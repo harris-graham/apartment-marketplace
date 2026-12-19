@@ -50,4 +50,9 @@ describe("customerService", () => {
     vi.mocked(repo.create).mockRejectedValue(new Error("boom"));
     await expect(customerService.create(input)).rejects.toThrow("boom");
   });
+
+  it("lists through the repository", async () => {
+    vi.mocked(repo.list).mockResolvedValue([{ id: 1 }] as never);
+    await expect(customerService.list()).resolves.toEqual([{ id: 1 }]);
+  });
 });

@@ -21,7 +21,9 @@ export type Actor = { id: string; name: string; email: string; role: Role };
 
 /** Current officer from the session cookie, or null. */
 export async function getActor(): Promise<Actor | null> {
-  const session = await auth().api.getSession({ headers: await headers() });
+  // Read the request headers first: it opts the page out of static prerendering before auth() needs the env.
+  const requestHeaders = await headers();
+  const session = await auth().api.getSession({ headers: requestHeaders });
   if (!session) return null;
   const { id, name, email } = session.user;
   const role: Role = (session.user as { role?: string }).role === "ADMIN" ? "ADMIN" : "AGENT";

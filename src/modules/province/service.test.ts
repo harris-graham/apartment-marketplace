@@ -45,4 +45,14 @@ describe("provinceService", () => {
     vi.mocked(repo.create).mockRejectedValue(new Error("boom"));
     await expect(provinceService.create({ name: "X" })).rejects.toThrow("boom");
   });
+
+  it("lists through the repository", async () => {
+    vi.mocked(repo.list).mockResolvedValue([{ id: 1 }] as never);
+    await expect(provinceService.list()).resolves.toEqual([{ id: 1 }]);
+  });
+
+  it("updates a row", async () => {
+    vi.mocked(repo.update).mockResolvedValue({ id: 1 } as never);
+    await expect(provinceService.update(1, { name: "B" })).resolves.toEqual({ id: 1 });
+  });
 });

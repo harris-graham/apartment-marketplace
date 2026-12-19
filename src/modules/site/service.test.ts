@@ -43,4 +43,14 @@ describe("siteService", () => {
     vi.mocked(repo.create).mockRejectedValue(new Error("boom"));
     await expect(siteService.create(input)).rejects.toThrow("boom");
   });
+
+  it("lists through the repository", async () => {
+    vi.mocked(repo.list).mockResolvedValue([{ id: 1 }] as never);
+    await expect(siteService.list()).resolves.toEqual([{ id: 1 }]);
+  });
+
+  it("updates a row", async () => {
+    vi.mocked(repo.update).mockResolvedValue({ id: 1 } as never);
+    await expect(siteService.update(1, input)).resolves.toEqual({ id: 1 });
+  });
 });
