@@ -17,9 +17,9 @@ import type { ActionResult } from "@/shared/actions/safe-action";
 export type Field<V extends FieldValues> = {
   name: Path<V>;
   label: string;
-  type?: "text" | "number" | "tel" | "email" | "select";
-  /** Required when type is "select"; values are submitted as numbers. */
-  options?: { value: number; label: string }[];
+  type?: "text" | "number" | "tel" | "email" | "password" | "select";
+  /** Required when type is "select"; numeric option values are submitted as numbers. */
+  options?: { value: number | string; label: string }[];
 };
 
 const CONTROL_CLASS = "w-full rounded-md border border-zinc-300 px-3 py-2";
@@ -92,7 +92,7 @@ export function EntityFormDialog<V extends FieldValues>({
               <span className="mb-1 block font-medium">{field.label}</span>
               {field.type === "select" ? (
                 <select
-                  {...form.register(field.name, { valueAsNumber: true })}
+                  {...form.register(field.name, { valueAsNumber: typeof field.options?.[0]?.value === "number" })}
                   className={CONTROL_CLASS}
                 >
                   <option value="">—</option>

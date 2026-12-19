@@ -59,11 +59,19 @@ export const verification = pgTable("verification", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const ROLE_LABELS: Record<Role, string> = { ADMIN: "Administrateur", AGENT: "Agent" };
+
 export const officerInput = z.object({
-  name: z.string().trim().min(1).max(60),
-  email: z.string().trim().email(),
-  phone: z.string().trim().regex(/^\d{10}$/, "10 chiffres").optional().or(z.literal("")),
-  address: z.string().trim().max(60).optional().or(z.literal("")),
+  name: z.string().trim().min(1, "Nom requis").max(60),
+  email: z.string().trim().email("Email invalide"),
+  phone: z.string().trim().regex(/^(\d{10})?$/, "10 chiffres"),
+  address: z.string().trim().max(60),
   role: z.enum(ROLES),
 });
 export type OfficerInput = z.infer<typeof officerInput>;
+
+/** Creating an officer also sets the initial password. */
+export const newOfficerInput = officerInput.extend({
+  password: z.string().min(8, "8 caractères minimum").max(128),
+});
+export type NewOfficerInput = z.infer<typeof newOfficerInput>;
