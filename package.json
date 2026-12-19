@@ -6,12 +6,19 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "e2e": "playwright test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx src/shared/db/seed.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1193.0",
     "@hookform/resolvers": "^7.0.22",
-    "@tanstack/react-table": "^9.3.1",
     "better-auth": "^1.7.30",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
